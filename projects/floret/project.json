@@ -1,0 +1,11 @@
+{
+  "name": "floret",
+  "subpath": "floret/",
+  "title": "floret — a modular wallet",
+  "artifacts": [
+    { "build": "standalone", "browser": "chromium", "dest": "floret/floret-standalone-0.0.1-chromium.zip" },
+    { "build": "standalone", "browser": "firefox",  "dest": "floret/floret-standalone-0.0.1-firefox.zip" },
+    { "build": "linked",     "browser": "chromium", "dest": "floret/floret-linked-0.0.1-chromium.zip" },
+    { "build": "linked",     "browser": "firefox",  "dest": "floret/floret-linked-0.0.1-firefox.zip" }
+  ]
+}

@@ -1,0 +1,64 @@
+# mythdao websites
+
+Every mythdao project's public website, in one repo, one subpath per project.
+The first project is **floret** (wallet, extension downloads, extension connector).
+
+```
+projects/<project>/
+  project.json        name, subpath, and the artifacts to sign
+  site/               Vite project (index.html, download.html, src/, public/)
+  artifacts/          files copied into dist/ byte-exact (extension zips)
+  dist/               build output (gitignored) — the thing that is published
+packages/wots-c/      WOTS+C one-time signatures (Keccak-256, leanXMSS params)
+packages/publish/     sign the artifact list + upload a dist dir to IPFS (via prawna)
+scripts/build.mjs     build one project (Vite + artifacts)
+scripts/publish.mjs   sign + publish one project to IPFS
+```
+
+## Build and publish
+
+```sh
+node scripts/build.mjs floret          # Vite build + copy artifacts into dist/
+node scripts/publish.mjs floret        # sign artifacts, add dist/ to IPFS, print the CID
+```
+
+`publish.mjs` talks to a Kubo RPC node (`--api`, default `http://127.0.0.1:5001/api/v0`);
+omit `--api` to use the `ipfs` CLI instead. The IPFS upload is prawna's
+`publishDistToIpfs` (one recursive add, `cid-version=1`, byte-exact). It prints
+the site-root CID — the CID of the directory containing `index.html`, which is
+what you serve (`<gateway>/<cid>/`) or pin in a name.
+
+The site is rooted at a subpath: on a shared gateway set `base`/links so
+`/floret/` serves `projects/floret/dist/`. Under IPFS the whole tree lives at
+one CID and `floret/` is wherever you mount it.
+
+## Signed artifacts
+
+At publish, every artifact (extension zips) is hashed into a canonical list
+(path, size, sha256), the list is signed once with a **WOTS+C** one-time key
+(Keccak-256, leanXMSS parameters — `packages/wots-c`), and the signature plus
+the public key are written into the site as `artifacts.json`. The files are
+fetched separately and verified in the browser against their hashes in the
+signed list; IPFS never re-encodes a file, so a signed zip stays byte-identical.
+
+A WOTS+C key signs **once** and is not stored: `publish.mjs` generates a fresh
+seed per build (pass `--seed <hex>` only to reproduce a specific build). The
+public key lives in the site; the private seed lives only for that build.
+
+## Why prawna is only used for publishing
+
+`@prawna/plugin-vite`'s loader-transform is single-entry: multi-page sites
+collide on `prawna-manifest.json`/`loader-runtime.js`, and a service worker
+cannot be a loader bootstrap chunk (it must be a plain script at a fixed URL).
+So the floret site is a normal Vite multi-page build (its SW ships via
+`public/`), and prawna owns the IPFS upload (`publishDistToIpfs`) — a split
+both repos agree on. A future single-page, compression-heavy project can put
+its app payload through the prawna plugin and the same publish path.
+
+## Layout per project
+
+- `site/index.html` — the landing page (wallet host via `floret-sw.js`, connector blurb)
+- `site/download.html` — signed artifact list + per-build downloads
+- `site/public/floret-sw.js`, `floret-client.js` — the wallet service worker and page client (from floret)
+- `site/src/*` — page scripts + styles
+- `artifacts/floret/*.zip` — the extension builds copied out of floret (`npm run build:extension`)

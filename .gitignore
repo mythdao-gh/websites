@@ -1,0 +1,6 @@
+node_modules/
+dist/
+*.log
+.DS_Store
+# .npmrc/.pnpm-store if they appear
+.pnpm-store/

@@ -1,0 +1,17 @@
+{
+  "name": "@mythdao/site-floret",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "floret's published site: wallet (site-owned service worker), extension downloads, and the extension connector",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@mythdao/websites-wots": "workspace:*"
+  },
+  "devDependencies": {
+    "vite": "^8.4.1"
+  }
+}

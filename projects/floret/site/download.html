@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>floret — download</title>
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <header>
+      <h1>floret — download</h1>
+      <nav><a href="./index.html">← floret</a></nav>
+    </header>
+    <main>
+      <section>
+        <h2>Extension</h2>
+        <p>
+          Two builds. <strong>Standalone</strong> owns the wallet in its own service worker.
+          <strong>Linked</strong> is a bridge only, for use with this site's wallet host.
+        </p>
+        <table id="artifacts">
+          <thead>
+            <tr><th>Build</th><th>Browser</th><th>File</th><th>Size</th><th>SHA-256</th></tr>
+          </thead>
+          <tbody><tr><td colspan="5">Loading the signed artifact list…</td></tr></tbody>
+        </table>
+        <p id="signature"></p>
+      </section>
+      <section id="linked">
+        <h2>Linking this site</h2>
+        <p>
+          Install the linked build, open this site, then click the extension toolbar button
+          to connect the current tab. The page then receives a <code>MessageChannel</code>
+          to this origin's wallet service worker; dApps get an EIP-6963 provider from the
+          same channel. The extension never sees keys.
+        </p>
+      </section>
+      <section>
+        <h2>What is signed</h2>
+        <p>
+          The artifact list (path, size, SHA-256 of every file) is signed once at build time
+          with a WOTS+C one-time signature (Keccak-256, leanXMSS parameters). The site embeds
+          the public key and the signature; the files are fetched separately and verified
+          against their hashes in the signed list.
+        </p>
+      </section>
+    </main>
+    <script type="module" src="./src/download.js"></script>
+  </body>
+</html>

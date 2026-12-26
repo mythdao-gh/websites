@@ -1,0 +1,18 @@
+{
+  "name": "@mythdao/websites-publish",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Publish a built website (and its signed artifacts) to IPFS via a Kubo RPC node, with WOTS+C one-time build signatures",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "scripts": {
+    "test": "node --test tests/"
+  },
+  "dependencies": {
+    "@mythdao/websites-wots": "workspace:*",
+    "@prawna/publisher": "github:mythdao-gh/prawna#3943db0"
+  }
+}

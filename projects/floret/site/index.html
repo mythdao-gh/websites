@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>floret — a modular wallet</title>
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <header>
+      <h1>floret</h1>
+      <p>A modular, object-capability wallet.</p>
+      <nav><a href="./download.html">Download &amp; install</a></nav>
+    </header>
+    <main>
+      <section id="wallet">
+        <h2>Wallet</h2>
+        <p id="wallet-status">Connecting to the wallet host…</p>
+        <div id="wallet-root"></div>
+      </section>
+      <section id="provider">
+        <h2>Extension connector</h2>
+        <p>
+          The <strong>linked</strong> extension is a bridge: the wallet lives in this
+          site's service worker, and the extension only hands the page a
+          <code>MessageChannel</code> to it. Install it to connect any floret-enabled page
+          to this site's wallet UI.
+        </p>
+        <p><a href="./download.html#linked">Get the linked extension</a></p>
+      </section>
+    </main>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
