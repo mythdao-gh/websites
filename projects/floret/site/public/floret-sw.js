@@ -22210,6 +22210,10 @@ function ethereumModule(caps) {
 		signMessage(message) {
 			return wallet.signMessage(message);
 		},
+		/** Raw 32-byte digest signature (eth_sign), no EIP-191 prefix. */
+		signDigest(digest) {
+			return wallet.signingKey.sign(digest).serialized;
+		},
 		/** EIP-712 typed data. */
 		signTypedData(domain, types, message) {
 			return wallet.signTypedData(domain, types, message);
@@ -22256,6 +22260,19 @@ const executionPermissionMethods = /* @__PURE__ */ new Set([
 	"wallet_revokeExecutionPermission"
 ]);
 const isExecutionPermissionMethod = (method) => executionPermissionMethods.has(method);
+const gatedMethods = /* @__PURE__ */ new Set([
+	"eth_sendTransaction",
+	"eth_signTransaction",
+	"eth_sign",
+	"personal_sign",
+	"eth_signTypedData",
+	"eth_signTypedData_v3",
+	"eth_signTypedData_v4",
+	"wallet_sendCalls",
+	"wallet_requestExecutionPermissions",
+	"wallet_revokeExecutionPermission"
+]);
+const isGatedMethod = (method) => gatedMethods.has(method);
 function eip1193Module({ chain, chainId, txtx, executionPermissions }) {
 	const hexChainId = `0x${chainId.toString(16)}`;
 	return {
@@ -22276,11 +22293,29 @@ function eip1193Module({ chain, chainId, txtx, executionPermissions }) {
 					assertAddress(chain, address);
 					return chain.signMessage(data);
 				}
+				case "eth_signTypedData": {
+					const [address, typed] = params ?? [];
+					assertAddress(chain, address);
+					const t = typeof typed === "string" ? JSON.parse(typed) : typed;
+					return chain.signTypedData(t.domain, t.types, t.message);
+				}
+				case "eth_signTypedData_v3":
 				case "eth_signTypedData_v4": {
 					const [address, typedJson] = params ?? [];
 					assertAddress(chain, address);
 					const t = JSON.parse(typedJson);
 					return chain.signTypedData(t.domain, t.types, t.message);
+				}
+				case "eth_sign": {
+					const [address, digest] = params ?? [];
+					assertAddress(chain, address);
+					if (typeof digest !== "string" || !/^0x[0-9a-fA-F]{64}$/.test(digest)) throw Object.assign(/* @__PURE__ */ new Error("eth_sign requires a 32-byte digest"), { code: -32602 });
+					return chain.signDigest(digest);
+				}
+				case "eth_signTransaction": {
+					const [tx] = params ?? [];
+					const built = txtx ? txtx.rewrite(tx) : tx;
+					return chain.signTransaction(built);
 				}
 				case "eth_sendTransaction": {
 					const [tx] = params ?? [];
@@ -22296,6 +22331,108 @@ function eip1193Module({ chain, chainId, txtx, executionPermissions }) {
 }
 function assertAddress(chain, address) {
 	if (address && address.toLowerCase() !== chain.address.toLowerCase()) throw Object.assign(/* @__PURE__ */ new Error("unknown account"), { code: 4001 });
+}
+// src/runtime/user-activation.js
+/** EIP-1193 unauthorized. Distinct from 4001 (user rejected). */
+const ACTIVATION_REQUIRED = 4100;
+/** Thrown by a host/prompt when the user declines an operation. */
+var UserRejected = class extends Error {
+	constructor(message = "user rejected") {
+		super(message);
+		this.name = "UserRejected";
+		this.code = 4001;
+		this.userRejected = true;
+	}
+};
+/**
+* Whether an error is a user rejection. Deliberately an explicit marker, not a
+* numeric code: the Ethereum module also throws 4001 for "unknown account",
+* which is not a refusal and must not break a chain.
+*/
+function isUserRejection(error) {
+	return error instanceof UserRejected || error?.userRejected === true;
+}
+function activationError(message) {
+	return Object.assign(new Error(message), { code: ACTIVATION_REQUIRED });
+}
+/** Canonical JSON for "is this the same operation", key-sorted. */
+function requestKey(method, params) {
+	return `${method}:${canonical(params ?? null)}`;
+}
+function canonical(value) {
+	if (typeof value === "bigint") return `"${value.toString()}n"`;
+	if (value === null || typeof value !== "object") return JSON.stringify(value) ?? "null";
+	if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
+	return `{${Object.keys(value).sort().map((k) => `${JSON.stringify(k)}:${canonical(value[k])}`).join(",")}}`;
+}
+/**
+* The gate's chain state, one per (origin, turn). A turn is the microtask
+* epoch: the page edge stamps it (it can see the page's microtasks); a caller
+* that does not stamp one falls back to a host-realm microtask counter.
+*/
+function createUserActivationGate() {
+	const chains = /* @__PURE__ */ new Map();
+	function stateFor(originKey, turn) {
+		let state = chains.get(originKey);
+		if (!state || state.turn !== turn) {
+			state = {
+				turn,
+				activationSatisfied: false,
+				lastOutcome: null,
+				lastKey: null,
+				blocked: false
+			};
+			chains.set(originKey, state);
+		}
+		return state;
+	}
+	/**
+	* Run one gated request under the chain rules.
+	* @param {object} args
+	* @param {string} args.originKey transport-derived origin (never a request field)
+	* @param {number|string|undefined} args.turn page-supplied microtask epoch
+	* @param {boolean|undefined} args.activation page-edge witness
+	* @param {string} args.method EIP-1193 method
+	* @param {unknown} args.params
+	* @param {() => Promise<unknown>} args.execute the real dispatch
+	*/
+	async function run({ originKey = "", turn, activation, method, params, execute }) {
+		const state = stateFor(originKey, turn ?? hostTurn());
+		const key = requestKey(method, params);
+		if (state.blocked) throw activationError("previous signature was rejected");
+		if (!state.activationSatisfied) {
+			if (activation !== true) throw activationError("user activation required");
+			state.activationSatisfied = true;
+		} else if (!(state.lastOutcome === "success" || state.lastOutcome === "error" && key === state.lastKey)) throw activationError("no successful previous signature in this microtask");
+		try {
+			const result = await execute();
+			state.lastOutcome = "success";
+			state.lastKey = key;
+			return result;
+		} catch (error) {
+			const rejected = isUserRejection(error);
+			state.lastOutcome = rejected ? "rejected" : "error";
+			state.blocked = rejected;
+			state.lastKey = key;
+			throw error;
+		}
+	}
+	return { run };
+}
+let hostEpoch = 0;
+let hostEpochScheduled = false;
+function hostTurn() {
+	const turn = hostEpoch;
+	if (!hostEpochScheduled) {
+		hostEpochScheduled = true;
+		const bump = () => {
+			hostEpoch += 1;
+			hostEpochScheduled = false;
+		};
+		if (typeof queueMicrotask === "function") queueMicrotask(bump);
+		else Promise.resolve().then(bump);
+	}
+	return turn;
 }
 // src/txtx/delegation.js
 const abi = new Interface(["function redeemDelegations(bytes[],bytes32[],bytes[])"]);
@@ -22373,6 +22510,13 @@ function rewriteDelegated(grant, calls, route) {
 		default: throw new Error("unsupported delegated route");
 	}
 }
+/** The host supplies a verified, session-only transport; never retry through the grantor. */
+async function submitDelegated(grant, calls, route, transport) {
+	const built = rewriteDelegated(grant, calls, route);
+	if (await transport.supports(built) !== true) throw new Error("unverified delegated transport");
+	await transport.simulate(built);
+	return transport.submit(built);
+}
 // src/txtx/index.js
 var TxTx = class {
 	constructor() {
@@ -22413,8 +22557,9 @@ function serialize(node) {
 	});
 }
 // src/runtime/wallet-host.js
-function createWalletHost({ storage = null, executionPermissionsForOrigin } = {}) {
+function createWalletHost({ storage = null, executionPermissionsForOrigin, delegationForOrigin, requireActivation = true } = {}) {
 	const loader = new Loader();
+	const activationGate = createUserActivationGate();
 	let wallet = null;
 	function unlock(store, password) {
 		if (!store) throw new Error("no encrypted wallet store supplied");
@@ -22464,14 +22609,33 @@ function createWalletHost({ storage = null, executionPermissionsForOrigin } = {}
 				return { store };
 			},
 			ui: () => ({ ui: ui() }),
+			redeemDelegation: async () => {
+				if (!wallet) throw new Error("locked");
+				const grantRoute = origin ? await delegationForOrigin?.(origin) : null;
+				if (grantRoute?.verifiedOnChain !== true) throw Object.assign(/* @__PURE__ */ new Error("redeem requires a verified on-chain grant"), { code: 4100 });
+				return { result: await submitDelegated(request.grant, request.calls, request.route, grantRoute.transport) };
+			},
 			provider: async () => {
 				if (!wallet) throw new Error("locked");
 				const rpc = request.request;
-				if (isExecutionPermissionMethod(rpc?.method) && executionPermissionsForOrigin && origin) {
-					const handler = await executionPermissionsForOrigin(origin);
-					if (handler) return { result: await handler(rpc) };
-				}
-				return { result: await wallet.provider.request(rpc) };
+				const witness = request.activation;
+				const turn = request.turn;
+				const dispatch = async () => {
+					if (isExecutionPermissionMethod(rpc?.method) && executionPermissionsForOrigin && origin) {
+						const handler = await executionPermissionsForOrigin(origin);
+						if (handler) return await handler(rpc);
+					}
+					return await wallet.provider.request(rpc);
+				};
+				if (requireActivation && isGatedMethod(rpc?.method)) return { result: await activationGate.run({
+					originKey: origin ?? "",
+					turn,
+					activation: witness,
+					method: rpc.method,
+					params: rpc.params,
+					execute: dispatch
+				}) };
+				return { result: await dispatch() };
 			},
 			status: () => ({
 				unlocked: !!wallet,

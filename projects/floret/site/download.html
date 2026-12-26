@@ -32,7 +32,9 @@
           Install the linked build, open this site, then click the extension toolbar button
           to connect the current tab. The page then receives a <code>MessageChannel</code>
           to this origin's wallet service worker; dApps get an EIP-6963 provider from the
-          same channel. The extension never sees keys.
+          same channel. The extension never sees keys. Signing and sending require a
+          recent click on the page; ERC-7710 delegated sessions are the zero-click
+          path.
         </p>
       </section>
       <section>

@@ -1,3 +1,32 @@
+// src/link/activation.js
+let turn = 0;
+let turnScheduled = false;
+/**
+* The current microtask turn in the page realm. Every provider request issued
+* in the same microtask shares it; it bumps once the microtask drains. The host
+* keys its signature chain on this, because the host (a service worker) cannot
+* observe the page's microtasks.
+*/
+function currentTurn() {
+	const value = turn;
+	if (!turnScheduled) {
+		turnScheduled = true;
+		const bump = () => {
+			turn += 1;
+			turnScheduled = false;
+		};
+		if (typeof queueMicrotask === "function") queueMicrotask(bump);
+		else Promise.resolve().then(bump);
+	}
+	return value;
+}
+/** The witness for one provider request: transient activation + turn. */
+function activationWitness(navigatorLike = globalThis.navigator) {
+	return {
+		activation: navigatorLike?.userActivation?.isActive === true,
+		turn: currentTurn()
+	};
+}
 function nextId() {
 	return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 }
@@ -201,15 +230,23 @@ async function mountWalletUi(root, request) {
 	root.replaceChildren(content, panel);
 }
 // src/link/provider.js
-function installEip6963Provider({ connect, name = "floret", uuid = "floret-wallet", rdns = "xyz.floret" }) {
+function installEip6963Provider({ connect, name = "floret", uuid = "floret-wallet", rdns = "xyz.floret", witness = activationWitness }) {
 	let clientPromise;
 	const client = () => clientPromise ??= Promise.resolve().then(connect);
 	const provider = {
 		request: async (request) => {
-			return (await client()).request({
+			const transport = await client();
+			const envelope = {
 				type: "provider",
-				request
-			}).then((response) => {
+				request: {
+					method: request?.method,
+					params: request?.params
+				}
+			};
+			const w = witness();
+			if (w.activation) envelope.activation = true;
+			envelope.turn = w.turn;
+			return transport.request(envelope).then((response) => {
 				if (response && Object.hasOwn(response, "result")) return response.result;
 				return response;
 			});
