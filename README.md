@@ -62,3 +62,12 @@ its app payload through the prawna plugin and the same publish path.
 - `site/public/floret-sw.js`, `floret-client.js` — the wallet service worker and page client (from floret)
 - `site/src/*` — page scripts + styles
 - `artifacts/floret/*.zip` — the extension builds copied out of floret (`npm run build:extension`)
+
+## Adding a project
+
+Copy `projects/floret/` to `projects/<name>/`, change `project.json` (`name`,
+`subpath`, `artifacts`), and point its `site/vite.config.js` `outDir` at
+`../dist`. The Vite `base` stays `./` so the same build works at any subpath or
+CID. `scripts/build.mjs <name>` and `scripts/publish.mjs <name>` then work
+unchanged; the new project gets its own signed artifact list and its own CID
+under the shared repo (or mount it under `<subpath>/` on the gateway).
