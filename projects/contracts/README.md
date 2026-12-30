@@ -26,9 +26,13 @@ node scripts/gen-contracts.mjs            # reads ../eth/<repo>/out
 node scripts/build.mjs contracts          # runs the generator, then vite build
 ```
 
-`gen-contracts.mjs` reads `../eth/<repo>/out/<File>.sol/<Name>.json` for the 14
-contract-bearing repos (`account attest auth autolift escrow fakeable flow
-governance guard markets refuje sc sphinc-wallet wots`), keeps only contracts
+`gen-contracts.mjs` reads every contract-bearing repo's Forge output
+(`../eth/<repo>/out/<File>.sol/<Name>.json`, plus `../prawna/contracts/out` and
+`../deploy/contracts/out`): `account attest auth autolift batchcalls escrow
+fakeable flow governance guard markets messaging refuje sc sphinc-wallet wots`
+plus prawna and deploy — 81 pages at the time of writing. It finds a repo's
+`src` and `out` from its `foundry.toml` when they are not at the top (batchcalls
+has `solidity/`, messaging has `contracts/`), keeps only contracts
 declared under `<repo>/src/**` (not libs, not mocks, not interfaces with no
 bytecode), and writes one page + descriptor per contract. It also copies the
 canonical deployment registry from `../deploy/canonical.json` so a contract page

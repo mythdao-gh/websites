@@ -35,6 +35,13 @@ const REPOS = [
   "batchcalls", "messaging",
 ];
 
+// Extra contract roots outside eth/ (`--root <path>` or these defaults):
+// { project, dir } — `dir` holds src/ and out/ (or a foundry.toml).
+const EXTRA_ROOTS = [
+  { project: "prawna", dir: path.join(websiteRoot, "..", "prawna", "contracts") },
+  { project: "deploy", dir: path.join(websiteRoot, "..", "deploy", "contracts") },
+];
+
 /** The repo's Solidity src roots: `src/` or the foundry.toml `src` value. */
 async function srcRoots(repoDir) {
   const roots = [];
@@ -97,8 +104,11 @@ async function main() {
   await rm(path.join(pagesDir, "..", "pages"), { recursive: true, force: true });
   await mkdir(pagesDir, { recursive: true });
 
-  for (const repo of REPOS) {
-    const repoDir = path.join(ethRoot, repo);
+  const all = [
+    ...REPOS.map((n) => ({ project: n, dir: path.join(ethRoot, n) })),
+    ...EXTRA_ROOTS.filter((e) => existsSync(e.dir)),
+  ];
+  for (const { project: repo, dir: repoDir } of all) {
     const outDir = [path.join(repoDir, "out"), path.join(repoDir, "solidity", "out"), path.join(repoDir, "contracts", "out")]
       .find((d) => existsSync(d)) ?? path.join(repoDir, "out");
     if (!existsSync(outDir)) { console.error(`skip ${repo}: no out/ (run forge build)`); continue; }

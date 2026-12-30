@@ -59,7 +59,9 @@ test("gen-contracts exits cleanly with no eth out/", () => {
   try {
     execFileSync(process.execPath, [gen, "--eth", emptyEth, "--out", out], { stdio: "pipe" });
     const index = JSON.parse(readFileSync(path.join(out, "pages", "index.json"), "utf8"));
-    assert.deepEqual(index, []);
+    // no eth-derived projects (the extra roots outside eth/ may still contribute)
+    const ethProjects = index.filter((d) => d.project !== "prawna" && d.project !== "deploy");
+    assert.deepEqual(ethProjects, []);
   } finally {
     rmSync(out, { recursive: true, force: true });
     rmSync(emptyEth, { recursive: true, force: true });
