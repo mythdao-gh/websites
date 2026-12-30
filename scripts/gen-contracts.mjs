@@ -80,6 +80,7 @@ async function main() {
     const repoDir = path.join(ethRoot, repo);
     const outDir = path.join(repoDir, "out");
     if (!existsSync(outDir)) { console.error(`skip ${repo}: no out/ (run forge build)`); continue; }
+    if (!existsSync(path.join(repoDir, "src"))) { console.error(`skip ${repo}: no src/`); continue; }
     const declared = await declaredContracts(repoDir);
     if (!declared.size) { console.error(`skip ${repo}: no contracts under src/`); continue; }
 

@@ -184,6 +184,8 @@ export async function renderContractPage(root, descriptor) {
   // ── one function row
   function fnRow(f, isWrite) {
     const inputs = (f.inputs || []).map((p, i) => inputRow(p, `${i}`));
+    const payable = f.stateMutability === "payable";
+    const valueInput = payable ? el("input", { type: "text", placeholder: "value in wei (0)", value: "0" }) : null;
     const output = el("span", { class: "result" });
     const button = el("button", { type: "button" }, isWrite ? "send" : "read");
     button.addEventListener("click", async () => {
@@ -198,7 +200,8 @@ export async function renderContractPage(root, descriptor) {
           log(`${f.name} → ${fmt(res)}`);
         } else {
           if (!signer) throw new Error("connect a wallet to send");
-          const tx = await fn(...args);
+          const opts = payable ? { value: BigInt(valueInput.value.trim() || "0") } : undefined;
+          const tx = opts ? await fn(...args, opts) : await fn(...args);
           log(`${f.name}: tx ${tx.hash}`);
           output.textContent = `tx ${short(tx.hash)} — waiting…`;
           const rc = await tx.wait();
@@ -216,6 +219,7 @@ export async function renderContractPage(root, descriptor) {
       el("div", { class: "sig" }, el("code", {}, sig), " ", el("span", { class: "mut" }, f.stateMutability || "")),
       ...(inputs.length ? [el("div", { class: "inputs" }, ...inputs.map(({ label, inp }) =>
         el("label", {}, el("span", {}, label), inp)))] : []),
+      ...(payable ? [el("div", { class: "inputs" }, el("label", {}, el("span", {}, "value (wei)"), valueInput))] : []),
       el("div", { class: "row" }, button, output),
     );
   }

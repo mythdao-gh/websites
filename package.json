@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Published mythdao websites (one subpath per project) with build-time WOTS+C signed artifacts and IPFS publishing",
   "scripts": {
-    "test": "node --test packages/*/tests/",
+    "test": "node --test packages/*/tests/ scripts/tests/",
     "build": "node scripts/build.mjs",
     "publish:ipfs": "node scripts/publish.mjs"
   }
