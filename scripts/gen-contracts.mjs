@@ -32,7 +32,28 @@ const outRoot = path.resolve(get("out", path.join(websiteRoot, "projects", "cont
 const REPOS = [
   "account", "attest", "auth", "autolift", "escrow", "fakeable", "flow",
   "governance", "guard", "markets", "refuje", "sc", "sphinc-wallet", "wots",
+  "batchcalls", "messaging",
 ];
+
+/** The repo's Solidity src roots: `src/` or the foundry.toml `src` value. */
+async function srcRoots(repoDir) {
+  const roots = [];
+  if (existsSync(path.join(repoDir, "src"))) roots.push(path.join(repoDir, "src"));
+  // a repo whose foundry.toml lives in a subdir (batchcalls/solidity, messaging)
+  const candidates = [repoDir, path.join(repoDir, "solidity")];
+  for (const c of candidates) {
+    if (!existsSync(path.join(c, "foundry.toml"))) continue;
+    try {
+      const toml = await readFile(path.join(c, "foundry.toml"), "utf8");
+      const m = toml.match(/^\s*src\s*=\s*"([^"]+)"/m);
+      if (m) {
+        const r = path.resolve(c, m[1]);
+        if (!roots.includes(r) && existsSync(r)) roots.push(r);
+      }
+    } catch { /* ignore */ }
+  }
+  return roots;
+}
 
 // Names that are test/lib/mock scaffolding, not a contract surface.
 const SKIP = /^(Mock|Test|Reference|.*Test$|.*Script$|Std|console|safeconsole|Input|Output|.*Harness$|.*Helper$)/;
@@ -52,7 +73,7 @@ async function declaredContracts(repoDir) {
       }
     }
   };
-  await walk(path.join(repoDir, "src"));
+  for (const root of await srcRoots(repoDir)) await walk(root);
   return declared;
 }
 
@@ -78,9 +99,11 @@ async function main() {
 
   for (const repo of REPOS) {
     const repoDir = path.join(ethRoot, repo);
-    const outDir = path.join(repoDir, "out");
+    const outDir = [path.join(repoDir, "out"), path.join(repoDir, "solidity", "out"), path.join(repoDir, "contracts", "out")]
+      .find((d) => existsSync(d)) ?? path.join(repoDir, "out");
     if (!existsSync(outDir)) { console.error(`skip ${repo}: no out/ (run forge build)`); continue; }
-    if (!existsSync(path.join(repoDir, "src"))) { console.error(`skip ${repo}: no src/`); continue; }
+    const roots = await srcRoots(repoDir);
+    if (roots.length === 0) { console.error(`skip ${repo}: no src root`); continue; }
     const declared = await declaredContracts(repoDir);
     if (!declared.size) { console.error(`skip ${repo}: no contracts under src/`); continue; }
 
