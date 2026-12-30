@@ -316,7 +316,7 @@ export async function renderIndex(root, descriptors, meta = {}) {
       el("h2", {}, project, " ", el("span", { class: "muted" }, `(${ds.length})`)),
       el("ul", { class: "contracts" }, ...ds.sort((a, b) => (a.name < b.name ? -1 : 1)).map((d) =>
         el("li", {},
-          el("a", { href: `./p/${d.project}/${d.name}.html` }, d.name),
+          el("a", { href: `./pages/${d.project}/${d.name}.html` }, d.name),
           " ", el("span", { class: "muted" }, d.summary || ""),
         ))),
     ));
