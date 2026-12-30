@@ -1,0 +1,17 @@
+{
+  "name": "@mythdao/site-contracts",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Mini frontends for the mythdao contracts: one page per contract, generated from the Forge ABIs — read every view, call every mutating function, against any chain",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "ethers": "^6.17.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.1"
+  }
+}

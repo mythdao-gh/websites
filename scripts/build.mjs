@@ -2,7 +2,7 @@
 // into the built tree (byte-exact) so one dist dir holds the site and the
 // downloads. Publishing is scripts/publish.mjs.
 
-import { cp, mkdir, stat } from "node:fs/promises";
+import { cp, mkdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
@@ -18,6 +18,13 @@ if (!project) {
 const projectDir = path.join(root, "projects", project);
 const siteDir = path.join(projectDir, "site");
 const dist = path.join(projectDir, "dist");
+
+// 0. A generated project: run its generator first (contracts -> pages from the
+//    Forge ABIs). `project.json` may name a `generate` script.
+const projectMeta = JSON.parse(await readFile(path.join(projectDir, "project.json"), "utf8"));
+if (projectMeta.generate) {
+  execFileSync(process.execPath, [path.join(here, projectMeta.generate)], { stdio: "inherit" });
+}
 
 // 1. Vite build (the site dir owns its vite.config.js; outDir is ../dist).
 // Call vite's JS entry directly: in this workspace node_modules is symlinked,

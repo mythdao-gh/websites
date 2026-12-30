@@ -21,4 +21,4 @@ export {
   keyPair,
   hex,
   unhex,
-} from "../../../../eth/utils/wots/js/index.js";
+} from "../../../../eth/wots/js/index.js";

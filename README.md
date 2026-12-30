@@ -1,7 +1,10 @@
 # mythdao websites
 
 Every mythdao project's public website, in one repo, one subpath per project.
-The first project is **floret** (wallet, extension downloads, extension connector).
+Projects:
+- **floret** — wallet, extension downloads, extension connector.
+- **contracts** — mini frontends: one page per contract, generated from each
+  repo's Forge ABIs (`scripts/gen-contracts.mjs`, see `projects/contracts/README.md`).
 
 ```
 projects/<project>/
@@ -20,6 +23,7 @@ scripts/publish.mjs   sign + publish one project to IPFS
 ```sh
 node scripts/build.mjs floret          # Vite build + copy artifacts into dist/
 node scripts/publish.mjs floret        # sign artifacts, add dist/ to IPFS, print the CID
+node scripts/build.mjs contracts       # generate the contract pages, then Vite build
 ```
 
 `publish.mjs` talks to a Kubo RPC node (`--api`, default `http://127.0.0.1:5001/api/v0`);
@@ -62,6 +66,10 @@ its app payload through the prawna plugin and the same publish path.
 - `site/public/floret-sw.js`, `floret-client.js` — the wallet service worker and page client (from floret)
 - `site/src/*` — page scripts + styles
 - `artifacts/floret/*.zip` — the extension builds copied out of floret (`npm run build:extension`)
+
+A project with a `generate` field in `project.json` runs that script before the
+Vite build (`contracts` does: `scripts/gen-contracts.mjs` writes the pages and
+the canonical registry snapshot).
 
 ## Adding a project
 

@@ -1,0 +1,7 @@
+{
+  "name": "contracts",
+  "subpath": "contracts/",
+  "title": "mythdao contracts — mini frontends",
+  "artifacts": [],
+  "generate": "../scripts/gen-contracts.mjs"
+}

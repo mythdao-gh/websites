@@ -4,3 +4,6 @@ dist/
 .DS_Store
 # .npmrc/.pnpm-store if they appear
 .pnpm-store/
+# generated contract mini-frontends (scripts/gen-contracts.mjs)
+projects/contracts/site/pages/
+projects/contracts/site/canonical.json
