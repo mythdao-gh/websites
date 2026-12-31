@@ -310,6 +310,7 @@ export async function renderIndex(root, descriptors, meta = {}) {
   const header = el("header", {},
     el("h1", {}, meta.title || "mythdao contracts"),
     el("p", { class: "muted" }, meta.description || "Mini frontends: one page per contract, generated from each contract's ABI."),
+    el("nav", {}, el("a", { href: "./swap.html" }, "wrapper-aware swap →")),
   );
   const sections = [...byProject.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([project, ds]) =>
     el("section", {},

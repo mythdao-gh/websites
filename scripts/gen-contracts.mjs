@@ -32,7 +32,7 @@ const outRoot = path.resolve(get("out", path.join(websiteRoot, "projects", "cont
 const REPOS = [
   "account", "attest", "auth", "autolift", "escrow", "fakeable", "flow",
   "governance", "guard", "markets", "refuje", "sc", "sphinc-wallet", "wots",
-  "batchcalls", "messaging",
+  "batchcalls", "messaging", "swap",
 ];
 
 // Extra contract roots outside eth/ (`--root <path>` or these defaults):

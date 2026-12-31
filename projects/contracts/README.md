@@ -39,6 +39,26 @@ canonical deployment registry from `../deploy/canonical.json` so a contract page
 that matches a registry entry offers a "use the canonical address" button (the
 Ziren adapter falls back to the canonical terminal).
 
+## The swap page
+
+`swap.html` (built from `site/swap.html` + `site/src/swap.js`) is the dedicated
+wrapper-aware swap frontend for `eth/swap`:
+
+- set the **router** (`SwapRouter`) and the chain (the eight chains, v2/v3/v4
+  Uniswap venue defaults per chain);
+- register the deployed wrapper **adapters** (one row each: kind + address, and
+  the named inner for a `ShareWrapperAdapter` basket);
+- give `tokenIn` / `tokenOut` and an amount: **build path** walks each token's
+  `wrapper → inner` chain through the configured adapters (`claims` / `innerOf`
+  view calls) and shows the `Step[]` it would run — one UNWRAP per layer, one
+  VENUE hop between the anchors (skipped when the anchors match), one WRAP per
+  layer, plus the chosen venue's data (v3 fee, v4 `PoolKey` + tickSpacing +
+  hooks);
+- **quote** calls `quotePath` (the executor's rounding; v3/v4 return 0 — no
+  on-chain view quote, so `minOut` is yours);
+- **approve** + **send swapPath** go through the connected wallet (native input
+  uses `msg.value`).
+
 ## The page
 
 - **address + chain** pickers; the address is remembered per contract in
