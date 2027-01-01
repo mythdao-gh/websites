@@ -13,6 +13,8 @@
   },
   "dependencies": {
     "@mythdao/websites-wots": "workspace:*",
-    "@prawna/publisher": "github:mythdao-gh/prawna#3943db0"
+    "@prawna/publisher": "github:mythdao-gh/prawna#8e40772",
+    "ethers": "^6.17.0",
+    "kzg-wasm": "^1.0.0"
   }
 }

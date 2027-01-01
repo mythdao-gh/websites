@@ -79,3 +79,26 @@ Copy `projects/floret/` to `projects/<name>/`, change `project.json` (`name`,
 CID. `scripts/build.mjs <name>` and `scripts/publish.mjs <name>` then work
 unchanged; the new project gets its own signed artifact list and its own CID
 under the shared repo (or mount it under `<subpath>/` on the gateway).
+
+## prawna (on-chain) publishing
+
+`publish.mjs <project> --onchain --gateway-address <addr> --rpc <url> --key <hex>`
+also commits the **site** to a PrawnaGateway (`@prawna/publisher`, git-pinned):
+
+- The site is bundled deterministically: `"MYTHSITE1" ‖ u32 count ‖` for each file
+  (sorted by path) `u32 pathLen ‖ path ‖ u8 encoding (0 raw, 1 gzip) ‖ u32 len ‖ bytes`.
+  **root = sha256(bundle)**. Root is over the stored bytes; the encoding flag lets
+  a gzip resource and a raw bundle cross-check.
+- **Prefer on-chain**: `publishChunkAnchored(id, pieces)` (pieces ≤ 23552 bytes,
+  prawna's `MAX_PIECE_BYTES`) + `setAnchor(root)`, id = `keccak256("mythdao.site.<project>")`.
+- **Fall back to blobs** when the bundle exceeds 8 pieces (`ONCHAIN_MAX_BYTES`,
+  188 416 bytes): an EIP-4844 blob transaction calling `setBlobAnchor(root)` with
+  the bundle in blobs (kzg-wasm).
+- The **extension zips are split out** of the on-chain bundle — they stay in the
+  IPFS publish and are covered by the WOTS+C one-time artifact signature.
+- `anchor.json` (`mode`, `root`, `id`, `pieces`/`blobs`, `anchorTx`) is written
+  into `dist/` before the IPFS upload.
+
+Helpers: `packages/publish/src/index.js` — `bundleFiles`, `unbundleFiles`,
+`splitBundle`, `siteId`, `publishBundleOnchain`, `kzgFromWasm`, `PIECE_BYTES`,
+`ONCHAIN_MAX_BYTES`.

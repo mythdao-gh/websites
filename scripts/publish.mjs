@@ -13,7 +13,8 @@ import { createHash, randomBytes } from "node:crypto";
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { sha256, hex, signArtifacts, publishDirToIpfs } from "../packages/publish/src/index.js";
+import { sha256, hex, signArtifacts, publishDirToIpfs, bundleFiles, publishBundleOnchain, kzgFromWasm } from "../packages/publish/src/index.js";
+import { readdir as readdirP } from "node:fs/promises";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, "..");
@@ -28,6 +29,7 @@ const flag = (name, fallback) => {
   const i = args.indexOf(`--${name}`);
   return i >= 0 && args[i + 1] ? args[i + 1] : fallback;
 };
+const hasFlag = (name) => args.includes(`--${name}`);
 
 const projectDir = path.join(root, "projects", project);
 const dist = path.join(projectDir, "dist");
@@ -59,6 +61,49 @@ if (artifacts.length > 0) {
     path.join(dist, "artifacts.json"),
     JSON.stringify({ artifacts, signature }, null, 2) + "\n",
   );
+}
+
+// 2b. prawna publishing: the site (minus the extension artifacts, which are
+// split out and covered by the signature above) goes on-chain through a
+// PrawnaGateway — pieces when it fits, EIP-4844 blobs when it is too large.
+if (hasFlag("onchain")) {
+  const gatewayAddress = flag("gateway-address", process.env.PRAWNA_GATEWAY);
+  const rpc = flag("rpc", process.env.PUBLISH_RPC);
+  const key = flag("key", process.env.PUBLISH_KEY);
+  if (!gatewayAddress || !rpc || !key) {
+    console.error("--onchain needs --gateway-address <addr> --rpc <url> --key <hex>");
+    process.exit(1);
+  }
+  const { ethers } = await import("ethers");
+  const provider = new ethers.JsonRpcProvider(rpc);
+  const signer = new ethers.Wallet(key, provider);
+
+  // the bundle carries the site files only — the artifacts (extension zips) are
+  // split out of the on-chain bundle.
+  const artifactPaths = new Set((meta.artifacts ?? []).map((a) => a.dest));
+  const files = [];
+  const walk = async (dir, prefix = "") => {
+    for (const e of await readdirP(dir, { withFileTypes: true })) {
+      const rel = prefix ? `${prefix}/${e.name}` : e.name;
+      const abs = path.join(dir, e.name);
+      if (e.isDirectory()) await walk(abs, rel);
+      else if (!artifactPaths.has(rel)) files.push({ path: rel, bytes: await readFile(abs) });
+    }
+  };
+  await walk(dist);
+  const bundle = bundleFiles(files);
+  const published = await publishBundleOnchain({
+    bundle,
+    project,
+    gatewayAddress,
+    signer,
+    kzg: hasFlag("blobs") ? await kzgFromWasm() : undefined,
+  });
+  await writeFile(path.join(dist, "anchor.json"), JSON.stringify({ project, chainId: meta.chainId ?? null, ...published }, null, 2) + "\n");
+  console.log(JSON.stringify({ onchain: published }, null, 2));
+  if (hasFlag("onchain-only")) {
+    process.exit(0);
+  }
 }
 
 // 3. Upload the whole dist dir (byte-exact) and print the result.
