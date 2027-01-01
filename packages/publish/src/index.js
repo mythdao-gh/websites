@@ -68,7 +68,7 @@ export function verifyArtifacts(artifacts, signed) {
  * `api` selects the Kubo HTTP RPC transport; omit it to use the `ipfs` CLI.
  */
 export async function publishDirToIpfs(opts = {}) {
-  const { publishDistToIpfs } = await import("@prawna/publisher");
+  const { publishDistToIpfs } = await prawnaPublisher();
   return publishDistToIpfs(opts);
 }
 
@@ -85,6 +85,30 @@ export function hex(bytes) {
 export function unhex(h) {
   if (h.length % 2) throw new Error("odd hex length");
   return Uint8Array.from(h.match(/../g).map((x) => parseInt(x, 16)));
+}
+
+// ------------------------------------------------------------ prawna
+
+let _publisher;
+/**
+ * Load `@prawna/publisher`. A git install of the prawna monorepo
+ * (`github:mythdao-gh/prawna#<sha>`) resolves bare `@prawna/publisher` to the
+ * repo ROOT (its package.json is `prawna`, workspaces), so the bare specifier
+ * can fail to resolve to a package — fall back to the package path inside it.
+ */
+export async function prawnaPublisher() {
+  if (_publisher) return _publisher;
+  const tries = ["@prawna/publisher", "@prawna/publisher/packages/publisher/src/index.js"];
+  const errors = [];
+  for (const spec of tries) {
+    try {
+      _publisher = await import(spec);
+      return _publisher;
+    } catch (e) {
+      errors.push(`${spec}: ${e?.code ?? e?.message}`);
+    }
+  }
+  throw new Error(`cannot load @prawna/publisher (${errors.join("; ")})`);
 }
 
 // ------------------------------------------------- prawna on-chain publishing
@@ -227,7 +251,7 @@ export async function publishBundleOnchain({ bundle, project, gatewayAddress, si
 
   // too large for contract code: EIP-4844 blob payload
   if (!kzg) throw new Error("blob fallback requires a kzg implementation");
-  const { encodeBlobs } = await import("@prawna/publisher");
+  const { encodeBlobs } = await prawnaPublisher();
   const blobs = encodeBlobs(bundle.bytes).map((b) => ethers.hexlify(b));
   const data = gateway.interface.encodeFunctionData("setBlobAnchor", [root]);
   const tx = await signer.sendTransaction({

@@ -50,3 +50,10 @@ test("the piece splitter covers the bundle exactly once", () => {
 test("the on-chain budget is the piece count that fits cheaply (8 pieces)", () => {
   assert.equal(ONCHAIN_MAX_BYTES, PIECE_BYTES * 8);
 });
+
+test("the prawna publisher loads through the bare specifier or the monorepo subpath", async () => {
+  const { prawnaPublisher } = await import("../src/index.js");
+  const pub = await prawnaPublisher();
+  assert.equal(typeof pub.encodeBlobs, "function");
+  assert.equal(typeof pub.publishDistToIpfs, "function");
+});
