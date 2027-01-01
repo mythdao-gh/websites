@@ -13,6 +13,7 @@ function pages() {
   const out = {};
   if (existsSync(path.join(site, "index.html"))) out.index = path.join(site, "index.html");
   if (existsSync(path.join(site, "swap.html"))) out.swap = path.join(site, "swap.html");
+  if (existsSync(path.join(site, "clearsign.html"))) out.clearsign = path.join(site, "clearsign.html");
   if (!existsSync(dir)) return out;
   for (const proj of readdirSync(dir, { withFileTypes: true })) {
     if (!proj.isDirectory()) continue;
