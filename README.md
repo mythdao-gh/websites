@@ -99,6 +99,16 @@ also commits the **site** to a PrawnaGateway (`@prawna/publisher`, git-pinned):
 - `anchor.json` (`mode`, `root`, `id`, `pieces`/`blobs`, `anchorTx`) is written
   into `dist/` before the IPFS upload.
 
+**Whoever owns the gateway owns the anchor.** The publish path takes any
+`--gateway-address` and a `--key` that passes the gateway's `onlyConfig`; it
+does not assume prawna's governance is the authority. A consumer that wants to
+own its anchors deploys its own `PrawnaGateway` behind its own `MultiBeacon` +
+`GovernedProxy` (IDs are per-beacon), then `setAuthority(<their authority>)` —
+e.g. gkgoat-worker's `TreesStructure`/`TreesAuthority` (Merkle policy tree,
+role `gkgoat.policy.siteAdmin`). Chunk ids are keyed by `keccak256("mythdao.site.<project>")`
+by convention only; any bytes32 the gateway owner picks works, and pieces are
+CREATE2-deployed by that gateway so a second gateway has its own piece addresses.
+
 Helpers: `packages/publish/src/index.js` — `bundleFiles`, `unbundleFiles`,
 `splitBundle`, `siteId`, `publishBundleOnchain`, `kzgFromWasm`, `PIECE_BYTES`,
 `ONCHAIN_MAX_BYTES`.
